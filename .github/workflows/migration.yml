@@ -1,0 +1,29 @@
+name: Mattermost migration
+
+on:
+  push:
+    branches: [migration]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: prz4-mattermost-ubuntu
+  cancel-in-progress: false
+
+jobs:
+  migrate-and-deploy:
+    if: github.ref == 'refs/heads/migration'
+    runs-on: [self-hosted, Linux, X64, prz4-mattermost]
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Backup, migrate, verify and deploy
+        env:
+          DB_MYSQL_ROOT_PASSWORD: ${{ secrets.DB_MYSQL_ROOT_PASSWORD }}
+          DB_MYSQL_APP_PASSWORD: ${{ secrets.DB_MYSQL_APP_PASSWORD }}
+          DB_POSTGRES_PASSWORD: ${{ secrets.DB_POSTGRES_PASSWORD }}
+        run: bash scripts/migrate.sh

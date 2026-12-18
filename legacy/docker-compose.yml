@@ -1,0 +1,57 @@
+name: prz4-mattermost
+
+services:
+  mattermost-mysql:
+    image: mysql:8.0
+    environment:
+      MYSQL_DATABASE: mattermost
+      MYSQL_USER: mmuser
+      MYSQL_PASSWORD: ${DB_MYSQL_APP_PASSWORD:?Set DB_MYSQL_APP_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${DB_MYSQL_ROOT_PASSWORD:?Set DB_MYSQL_ROOT_PASSWORD}
+    command:
+      - --default-authentication-plugin=mysql_native_password
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_general_ci
+    volumes:
+      - mysql_data:/var/lib/mysql
+    networks: [mattermost]
+    healthcheck:
+      test: [CMD-SHELL, 'MYSQL_PWD="$$MYSQL_PASSWORD" mysql -h 127.0.0.1 -u mmuser -D mattermost -Nse "SELECT 1" >/dev/null']
+      interval: 5s
+      timeout: 5s
+      retries: 36
+    restart: unless-stopped
+
+  mattermost:
+    image: mattermost/mattermost-team-edition:${LEGACY_MATTERMOST_TAG:-9.5.14}
+    depends_on:
+      mattermost-mysql:
+        condition: service_healthy
+    environment:
+      MM_SQLSETTINGS_DRIVERNAME: mysql
+      MM_SQLSETTINGS_DATASOURCE: 'mmuser:${DB_MYSQL_APP_PASSWORD:?Set DB_MYSQL_APP_PASSWORD}@tcp(mattermost-mysql:3306)/mattermost?charset=utf8mb4,utf8&parseTime=true'
+      MM_SERVICESETTINGS_SITEURL: http://localhost:8065
+      MM_FILESETTINGS_DRIVERNAME: local
+      MM_FILESETTINGS_DIRECTORY: /mattermost/data
+      MM_PLUGINSETTINGS_ENABLE: 'false'
+    ports:
+      - '127.0.0.1:8065:8065'
+    volumes:
+      - mm_data:/mattermost/data
+      - mm_config:/mattermost/config
+      - mm_logs:/mattermost/logs
+    networks: [mattermost]
+    restart: unless-stopped
+
+networks:
+  mattermost:
+    name: prz4-mattermost-bridge
+    driver: bridge
+
+volumes:
+  mm_data:
+    name: prz4-mattermost-data
+    external: true
+  mm_config: {}
+  mm_logs: {}
+  mysql_data: {}

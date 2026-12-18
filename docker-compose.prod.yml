@@ -1,0 +1,52 @@
+name: prz4-mattermost
+
+services:
+  db-postgres:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_USER: mmuser
+      POSTGRES_PASSWORD: ${DB_POSTGRES_PASSWORD:?Set DB_POSTGRES_PASSWORD}
+      POSTGRES_DB: postgres
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks: [mattermost]
+    healthcheck:
+      test: [CMD-SHELL, 'PGPASSWORD="$$POSTGRES_PASSWORD" psql -h 127.0.0.1 -U mmuser -d postgres -Atqc "SELECT 1" >/dev/null']
+      interval: 5s
+      timeout: 5s
+      retries: 36
+    restart: unless-stopped
+
+  mattermost:
+    image: mattermost/mattermost-team-edition:${MATTERMOST_TAG:-12.0.1}
+    depends_on:
+      db-postgres:
+        condition: service_healthy
+    environment:
+      MM_SQLSETTINGS_DRIVERNAME: postgres
+      MM_SQLSETTINGS_DATASOURCE: 'postgres://mmuser:${DB_POSTGRES_PASSWORD:?Set DB_POSTGRES_PASSWORD}@db-postgres:5432/mattermost?sslmode=disable&connect_timeout=10'
+      MM_SERVICESETTINGS_SITEURL: http://localhost:8065
+      MM_FILESETTINGS_DRIVERNAME: local
+      MM_FILESETTINGS_DIRECTORY: /mattermost/data
+      MM_PLUGINSETTINGS_ENABLE: 'false'
+    ports:
+      - '127.0.0.1:8065:8065'
+    volumes:
+      - mm_data:/mattermost/data
+      - mm_config:/mattermost/config
+      - mm_logs:/mattermost/logs
+    networks: [mattermost]
+    restart: unless-stopped
+
+networks:
+  mattermost:
+    name: prz4-mattermost-bridge
+    driver: bridge
+
+volumes:
+  mm_data:
+    name: prz4-mattermost-data
+    external: true
+  mm_config: {}
+  mm_logs: {}
+  postgres_data: {}

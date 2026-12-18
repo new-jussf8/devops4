@@ -1,0 +1,10 @@
+.env
+.env.*
+*.sql
+*.dump
+*.log
+*.load
+*.tar.gz
+.migration_completed
+.migration_prepared
+/prz4.pdf
